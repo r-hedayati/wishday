@@ -20,14 +20,17 @@ android {
         versionName = "1.0"
     }
 
-    // The key lives outside the project (see ~/.gradle/gradle.properties). Every future release must be
-    // signed with it: Android refuses an update signed with a different key.
+    // Your own release key, set in ~/.gradle/gradle.properties (see README). Every update must be signed
+    // with the same key: Android refuses an update signed with a different one.
+    val releaseStore = providers.gradleProperty("WISHDAY_STORE_FILE").orNull
     signingConfigs {
-        create("release") {
-            storeFile = providers.gradleProperty("WISHDAY_STORE_FILE").orNull?.let(::file)
-            storePassword = providers.gradleProperty("WISHDAY_STORE_PASSWORD").orNull
-            keyAlias = providers.gradleProperty("WISHDAY_KEY_ALIAS").orNull
-            keyPassword = providers.gradleProperty("WISHDAY_KEY_PASSWORD").orNull
+        if (releaseStore != null) {
+            create("release") {
+                storeFile = file(releaseStore)
+                storePassword = providers.gradleProperty("WISHDAY_STORE_PASSWORD").get()
+                keyAlias = providers.gradleProperty("WISHDAY_KEY_ALIAS").get()
+                keyPassword = providers.gradleProperty("WISHDAY_KEY_PASSWORD").get()
+            }
         }
     }
 
@@ -36,7 +39,8 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("release")
+            // Without your own key the release APK is signed with the debug key, so it still installs.
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 
