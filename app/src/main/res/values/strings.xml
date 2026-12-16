@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Wishday</string>
+    <string name="widget_description">Upcoming birthdays with photos</string>
+</resources>
