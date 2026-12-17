@@ -11,7 +11,7 @@ Any person whose Birthday the app tracks, whether family, coworker or actual fri
 _Avoid_: Person, Contact, Entry
 
 **Close Friend**:
-A Friend the owner has starred. A Close Friend also gets a Week-ahead Reminder, and their Gift Ideas are shown with it. Only the owner sets this; a Facebook Sync never changes it.
+A Friend the owner has starred. A Close Friend gets a Week-ahead Reminder, with their Gift Ideas, whether or not their own Reminder is on; starring someone never turns that on. Only the owner sets this; a Facebook Sync never changes it. All Close Friends are listed together on the Close Friends page.
 _Avoid_: Favourite, VIP, Starred friend
 
 **Gift Ideas**:

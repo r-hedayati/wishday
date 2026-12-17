@@ -26,6 +26,8 @@ import app.birthdaycalendar.sync.downloadPhotos
 import app.birthdaycalendar.sync.planSync
 import app.birthdaycalendar.ui.BirthdayTheme
 import app.birthdaycalendar.ui.CalendarScreen
+import app.birthdaycalendar.ui.ChooseCloseFriendsScreen
+import app.birthdaycalendar.ui.CloseFriendsScreen
 import app.birthdaycalendar.ui.ContactsImportScreen
 import app.birthdaycalendar.ui.MainTabs
 import app.birthdaycalendar.ui.FriendEditScreen
@@ -34,6 +36,7 @@ import app.birthdaycalendar.ui.LocalPhotoVersion
 import app.birthdaycalendar.ui.SettingsScreen
 import app.birthdaycalendar.ui.SyncPreviewScreen
 import app.birthdaycalendar.ui.SyncScreen
+import app.birthdaycalendar.ui.Tab
 import app.birthdaycalendar.ui.UpcomingScreen
 import app.birthdaycalendar.widget.BirthdayWidget
 import java.time.Instant
@@ -65,7 +68,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Screen { UPCOMING, CALENDAR, FRIEND, EDIT_FRIEND, ADD_FRIEND, SETTINGS, CONTACTS_IMPORT, SYNC, SYNC_PREVIEW }
+private enum class Screen { UPCOMING, CLOSE_FRIENDS, CHOOSE_CLOSE_FRIENDS, CALENDAR, FRIEND, EDIT_FRIEND, ADD_FRIEND, SETTINGS, CONTACTS_IMPORT, SYNC, SYNC_PREVIEW }
 
 @Composable
 private fun App(store: FriendStore, syncRequested: MutableState<Boolean>, friendRequested: MutableState<Long?>) {
@@ -73,13 +76,23 @@ private fun App(store: FriendStore, syncRequested: MutableState<Boolean>, friend
     val data by store.data.collectAsState()
     var screen by rememberSaveable { mutableStateOf(Screen.UPCOMING) }
     var friendId by rememberSaveable { mutableStateOf(0L) }
-    /** Where Back from a Friend returns to: the list or the calendar. */
+    /** Where Back from a Friend returns to: the tab they were opened from. */
     var home by rememberSaveable { mutableStateOf(Screen.UPCOMING) }
     val tabs: @Composable () -> Unit = {
         MainTabs(
-            calendarSelected = screen == Screen.CALENDAR,
-            onUpcoming = { home = Screen.UPCOMING; screen = Screen.UPCOMING },
-            onCalendar = { home = Screen.CALENDAR; screen = Screen.CALENDAR },
+            selected = when (screen) {
+                Screen.CALENDAR -> Tab.CALENDAR
+                Screen.CLOSE_FRIENDS -> Tab.CLOSE_FRIENDS
+                else -> Tab.UPCOMING
+            },
+            onSelect = { tab ->
+                home = when (tab) {
+                    Tab.UPCOMING -> Screen.UPCOMING
+                    Tab.CLOSE_FRIENDS -> Screen.CLOSE_FRIENDS
+                    Tab.CALENDAR -> Screen.CALENDAR
+                }
+                screen = home
+            },
         )
     }
     var captured by remember { mutableStateOf<List<CapturedFriend>?>(null) }
@@ -122,6 +135,26 @@ private fun App(store: FriendStore, syncRequested: MutableState<Boolean>, friend
                 BackHandler { screen = Screen.FRIEND }
                 val friend = data.friends.find { it.id == friendId }
                 FriendEditScreen(store, friend = friend) { id -> screen = if (id != null) Screen.FRIEND else home }
+            }
+            Screen.CLOSE_FRIENDS -> {
+                BackHandler { home = Screen.UPCOMING; screen = Screen.UPCOMING }
+                CloseFriendsScreen(
+                    friends = data.friends,
+                    photoFile = store::photoFile,
+                    onOpenFriend = { friendId = it; screen = Screen.FRIEND },
+                    onChange = { scope.launch { store.updateFriend(it) } },
+                    onChoose = { screen = Screen.CHOOSE_CLOSE_FRIENDS },
+                    bottomBar = tabs,
+                )
+            }
+            Screen.CHOOSE_CLOSE_FRIENDS -> {
+                BackHandler { screen = Screen.CLOSE_FRIENDS }
+                ChooseCloseFriendsScreen(
+                    friends = data.friends,
+                    photoFile = store::photoFile,
+                    onSave = { ids -> scope.launch { store.setCloseFriends(ids) }; screen = Screen.CLOSE_FRIENDS },
+                    onCancel = { screen = Screen.CLOSE_FRIENDS },
+                )
             }
             Screen.CALENDAR -> {
                 BackHandler { home = Screen.UPCOMING; screen = Screen.UPCOMING }

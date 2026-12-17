@@ -183,8 +183,7 @@ fun FriendScreen(
                         thumbContent = { Icon(Icons.Filled.Star, contentDescription = null, Modifier.size(16.dp)) },
                         onCheckedChange = { on ->
                             if (on) askForNotifications()
-                            // A Close Friend obviously gets the on-the-day Reminder too; it can still be turned off.
-                            onChange(friend.copy(closeFriend = on, reminderOn = friend.reminderOn || on))
+                            onChange(friend.copy(closeFriend = on))
                         },
                     )
                 }
@@ -231,27 +230,6 @@ fun FriendScreen(
 /** When this Friend's next Week-ahead Reminder fires; if this year's has passed, it's next year's. */
 private fun weekAheadDate(friend: Friend, defaultTime: LocalTime): LocalDate =
     nextWeekAheadAt(friend.copy(closeFriend = true), defaultTime, ZonedDateTime.now())!!.toLocalDate()
-
-@Composable
-private fun GiftIdeasDialog(firstName: String, initial: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
-    var text by rememberSaveable { mutableStateOf(initial) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Gift ideas for $firstName") },
-        text = {
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it },
-                placeholder = { Text("Books they mentioned, sizes, wish lists…") },
-                minLines = 4,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        },
-        confirmButton = { TextButton(onClick = { onSave(text) }) { Text("Save") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
-    )
-}
 
 @Composable
 fun InfoCard(content: @Composable ColumnScope.() -> Unit) {

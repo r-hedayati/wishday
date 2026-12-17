@@ -141,25 +141,35 @@ fun CalendarScreen(
                             Text(if (shamsi) "امروز" else "Today")
                         }
                     }
-                    IconButton(onClick = { scope.launch { pager.animateScrollToPage(pager.currentPage - 1) } }) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                            contentDescription = if (shamsi) "ماه قبل" else "Previous month",
-                        )
-                    }
-                    IconButton(onClick = { scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } }) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = if (shamsi) "ماه بعد" else "Next month",
-                        )
+                    // Previous on the left, next on the right in both calendars, matching the swipe.
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        Row {
+                            IconButton(onClick = { scope.launch { pager.animateScrollToPage(pager.currentPage - 1) } }) {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                                    contentDescription = if (shamsi) "ماه قبل" else "Previous month",
+                                )
+                            }
+                            IconButton(onClick = { scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } }) {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    contentDescription = if (shamsi) "ماه بعد" else "Next month",
+                                )
+                            }
+                        }
                     }
                 },
             )
         },
         bottomBar = { CompositionLocalProvider(LocalLayoutDirection provides appDirection) { bottomBar() } },
     ) { inner ->
+        // Swiping works the same in both calendars (swipe left for the next month), so the pager itself
+        // is always left to right; each Shamsi page inside it is still right to left.
+        val pageDirection = LocalLayoutDirection.current
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
         HorizontalPager(state = pager, modifier = Modifier.padding(inner).fillMaxSize()) { page ->
             val month = monthAt(page)
+            CompositionLocalProvider(LocalLayoutDirection provides pageDirection) {
             MonthPage(
                 month = month,
                 today = today,
@@ -169,6 +179,8 @@ fun CalendarScreen(
                 onSelect = { selected = it },
                 onOpenFriend = onOpenFriend,
             )
+            }
+        }
         }
     }
     }

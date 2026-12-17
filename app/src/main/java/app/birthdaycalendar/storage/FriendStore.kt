@@ -102,6 +102,10 @@ class FriendStore(private val dir: File) {
 
     suspend fun setAllReminders(on: Boolean) = save { it.copy(friends = it.friends.map { f -> f.copy(reminderOn = on) }) }
 
+    /** Makes exactly [ids] the Close Friends, in one write. Gift Ideas are kept even when someone is unstarred. */
+    suspend fun setCloseFriends(ids: Set<Long>) =
+        save { it.copy(friends = it.friends.map { f -> f.copy(closeFriend = f.id in ids) }) }
+
     suspend fun updateSettings(settings: Settings) = save { it.copy(settings = settings) }
 
     /**
