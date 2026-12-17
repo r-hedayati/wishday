@@ -8,12 +8,16 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -22,6 +26,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -36,19 +41,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.birthdaycalendar.birthday.persian
 import app.birthdaycalendar.birthday.toShamsi
 import app.birthdaycalendar.birthday.upcoming
 import app.birthdaycalendar.friend.Friend
+import app.birthdaycalendar.reminders.nextWeekAheadAt
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 private val BIRTHDAY = DateTimeFormatter.ofPattern("MMMM d", Locale.ENGLISH)
+private val WEEK_AHEAD = DateTimeFormatter.ofPattern("EEE, MMM d", Locale.ENGLISH)
 private val NEXT = DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", Locale.ENGLISH)
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -65,6 +74,7 @@ fun FriendScreen(
     val context = LocalContext.current
     val askForNotifications = rememberAskForNotifications()
     var pickingTime by rememberSaveable { mutableStateOf(false) }
+    var editingGiftIdeas by rememberSaveable { mutableStateOf(false) }
     val next = upcoming(listOf(friend), LocalDate.now()).single()
     val firstName = friend.name.substringBefore(' ')
 
@@ -156,7 +166,56 @@ fun FriendScreen(
                     }
                 }
             }
+
+            InfoCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Close Friend", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            if (friend.closeFriend) "Reminder a week before, next on ${weekAheadDate(friend, defaultReminderTime).format(WEEK_AHEAD)}"
+                            else "Get a reminder a week before, with gift ideas",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = friend.closeFriend,
+                        thumbContent = { Icon(Icons.Filled.Star, contentDescription = null, Modifier.size(16.dp)) },
+                        onCheckedChange = { on ->
+                            if (on) askForNotifications()
+                            // A Close Friend obviously gets the on-the-day Reminder too; it can still be turned off.
+                            onChange(friend.copy(closeFriend = on, reminderOn = friend.reminderOn || on))
+                        },
+                    )
+                }
+                if (friend.closeFriend) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Row(verticalAlignment = Alignment.Top) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Gift ideas", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                friend.giftIdeas.ifBlank { "Nothing yet" },
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = if (friend.giftIdeas.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant
+                                else MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        TextButton(onClick = { editingGiftIdeas = true }) {
+                            Text(if (friend.giftIdeas.isBlank()) "Add" else "Edit")
+                        }
+                    }
+                }
+            }
         }
+    }
+
+    if (editingGiftIdeas) {
+        GiftIdeasDialog(
+            firstName = firstName,
+            initial = friend.giftIdeas,
+            onSave = { onChange(friend.copy(giftIdeas = it.trim())); editingGiftIdeas = false },
+            onDismiss = { editingGiftIdeas = false },
+        )
     }
 
     if (pickingTime) {
@@ -167,6 +226,31 @@ fun FriendScreen(
             onDismiss = { pickingTime = false },
         )
     }
+}
+
+/** When this Friend's next Week-ahead Reminder fires; if this year's has passed, it's next year's. */
+private fun weekAheadDate(friend: Friend, defaultTime: LocalTime): LocalDate =
+    nextWeekAheadAt(friend.copy(closeFriend = true), defaultTime, ZonedDateTime.now())!!.toLocalDate()
+
+@Composable
+private fun GiftIdeasDialog(firstName: String, initial: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var text by rememberSaveable { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Gift ideas for $firstName") },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                placeholder = { Text("Books they mentioned, sizes, wish lists…") },
+                minLines = 4,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = { TextButton(onClick = { onSave(text) }) { Text("Save") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }
 
 @Composable

@@ -98,6 +98,8 @@ private data class FriendDto(
     val facebookPhotoUrl: String? = null,
     val leftFacebook: Boolean = false,
     val ownerEdits: List<String> = emptyList(),
+    val closeFriend: Boolean = false,
+    val giftIdeas: String = "",
 )
 
 @Serializable
@@ -122,6 +124,8 @@ private fun toDto(f: Friend) = FriendDto(
     facebookPhotoUrl = f.facebookPhotoUrl,
     leftFacebook = f.leftFacebook,
     ownerEdits = f.ownerEdits.map { it.name }.sorted(),
+    closeFriend = f.closeFriend,
+    giftIdeas = f.giftIdeas,
 )
 
 private fun fromDto(d: FriendDto) = Friend(
@@ -136,6 +140,8 @@ private fun fromDto(d: FriendDto) = Friend(
     facebookPhotoUrl = d.facebookPhotoUrl,
     leftFacebook = d.leftFacebook,
     ownerEdits = d.ownerEdits.mapNotNull { name -> FriendField.entries.find { it.name == name } }.toSet(),
+    closeFriend = d.closeFriend,
+    giftIdeas = d.giftIdeas,
 )
 
 private fun toDto(s: Settings) =

@@ -8,6 +8,25 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.ImeAction
+import app.birthdaycalendar.friend.matchesSearch
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -66,19 +85,31 @@ fun UpcomingScreen(
     bottomBar: @Composable () -> Unit,
 ) {
     val today = LocalDate.now()
-    val list = remember(friends, today) { upcoming(friends, today) }
+    val all = remember(friends, today) { upcoming(friends, today) }
+    // null while not searching; while searching, the big "next up" card steps aside for plain results.
+    var query by rememberSaveable { mutableStateOf<String?>(null) }
+    val searching = query != null
+    val list = remember(all, query) { all.filter { matchesSearch(it.friend.name, query.orEmpty()) } }
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    BackHandler(enabled = searching) { query = null }
 
     Scaffold(
-        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
+        modifier = if (searching) Modifier else Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
-            LargeTopAppBar(
-                title = { Text("Birthdays") },
-                actions = {
-                    IconButton(onClick = onOpenSettings) { Icon(Icons.Outlined.Settings, contentDescription = "Settings") }
-                },
-                scrollBehavior = scroll,
-            )
+            if (searching) {
+                SearchBar(query.orEmpty(), onQuery = { query = it }, onClose = { query = null })
+            } else {
+                LargeTopAppBar(
+                    title = { Text("Birthdays") },
+                    actions = {
+                        if (all.isNotEmpty()) {
+                            IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Search, contentDescription = "Search") }
+                        }
+                        IconButton(onClick = onOpenSettings) { Icon(Icons.Outlined.Settings, contentDescription = "Settings") }
+                    },
+                    scrollBehavior = scroll,
+                )
+            }
         },
         floatingActionButton = {
             FloatingActionButton(onClick = onAddFriend) { Icon(Icons.Filled.Add, contentDescription = "Add Friend") }
@@ -88,7 +119,8 @@ fun UpcomingScreen(
         if (list.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(inner).padding(40.dp), contentAlignment = Alignment.Center) {
                 Text(
-                    "Add your first Friend with +, sync with Facebook, or import a Backup File from Settings.",
+                    if (searching) "No Friends match “${query.orEmpty().trim()}”."
+                    else "Add your first Friend with +, sync with Facebook, or import a Backup File from Settings.",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -100,8 +132,8 @@ fun UpcomingScreen(
             contentPadding = PaddingValues(top = inner.calculateTopPadding(), bottom = inner.calculateBottomPadding() + 96.dp),
         ) {
             // Everyone sharing the nearest birthday date goes in the big card together.
-            val next = list.takeWhile { it.date == list.first().date }
-            item(key = "next") { NextUp(next, photoFile, shamsi, onOpenFriend) }
+            val next = if (searching) emptyList() else list.takeWhile { it.date == list.first().date }
+            if (next.isNotEmpty()) item(key = "next") { NextUp(next, photoFile, shamsi, onOpenFriend) }
             list.drop(next.size).groupBy { YearMonth.from(it.date) }.forEach { (month, items) ->
                 stickyHeader(key = "month-$month") { MonthHeader(month, YearMonth.from(today)) }
                 items(items, key = { it.friend.id }) { item ->
@@ -110,6 +142,39 @@ fun UpcomingScreen(
             }
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SearchBar(query: String, onQuery: (String) -> Unit, onClose: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    TopAppBar(
+        navigationIcon = {
+            IconButton(onClick = onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Close search") }
+        },
+        title = {
+            TextField(
+                value = query,
+                onValueChange = onQuery,
+                placeholder = { Text("Search Friends") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent,
+                    focusedIndicatorColor = Color.Transparent,
+                    unfocusedIndicatorColor = Color.Transparent,
+                ),
+                modifier = Modifier.fillMaxWidth().focusRequester(focus),
+            )
+        },
+        actions = {
+            if (query.isNotEmpty()) {
+                IconButton(onClick = { onQuery("") }) { Icon(Icons.Filled.Close, contentDescription = "Clear") }
+            }
+        },
+    )
 }
 
 private val LONG_DATE = DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.ENGLISH)
@@ -208,6 +273,14 @@ private fun UpcomingRow(item: UpcomingBirthday, photo: File?, shamsi: Boolean, o
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
+                if (item.friend.closeFriend) {
+                    Icon(
+                        Icons.Filled.Star,
+                        contentDescription = "Close Friend",
+                        tint = MaterialTheme.colorScheme.tertiary,
+                        modifier = Modifier.padding(start = 6.dp).size(16.dp),
+                    )
+                }
                 if (item.friend.reminderOn) {
                     Icon(
                         Icons.Outlined.Notifications,

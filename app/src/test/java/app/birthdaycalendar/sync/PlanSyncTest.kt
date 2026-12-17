@@ -140,6 +140,18 @@ class PlanSyncTest {
         assertEquals(1990, after.birthYear)
     }
 
+    @Test
+    fun `a sync keeps close friend and gift ideas, which only the owner sets`() {
+        val existing = fromFacebook(id = 7, facebookId = "1001", name = "Sara", month = 3, day = 14)
+            .copy(closeFriend = true, giftIdeas = "Tea set")
+
+        val preview = planSync(listOf(existing), listOf(captured("1001", "Sara", month = 3, day = 15)))
+
+        val after = preview.friendsAfterApply.single()
+        assertEquals(true, after.closeFriend)
+        assertEquals("Tea set", after.giftIdeas)
+    }
+
     private fun captured(id: String, name: String, month: Int, day: Int, year: Int? = null, link: String? = null) =
         CapturedFriend(
             facebookId = id,

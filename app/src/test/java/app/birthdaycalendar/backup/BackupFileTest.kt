@@ -33,6 +33,8 @@ class BackupFileTest {
                 facebookPhotoUrl = "https://cdn.example/sara.jpg",
                 leftFacebook = true,
                 ownerEdits = setOf(FriendField.NAME),
+                closeFriend = true,
+                giftIdeas = "Poetry book\nThat blue scarf",
             ),
             Friend(id = 8, name = "Grandma", birthday = Birthday(12, 1)),
         ),

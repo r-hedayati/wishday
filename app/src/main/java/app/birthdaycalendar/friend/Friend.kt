@@ -22,6 +22,10 @@ data class Friend(
     val leftFacebook: Boolean = false,
     /** Fields the owner changed by hand; a Facebook Sync never overwrites them. */
     val ownerEdits: Set<FriendField> = emptySet(),
+    /** Close Friends also get a Week-ahead Reminder. Only the owner sets this; a sync never does. */
+    val closeFriend: Boolean = false,
+    /** The owner's own notes, shown in the Week-ahead Reminder. */
+    val giftIdeas: String = "",
 )
 
 /** Fields of a Friend that the owner can edit and a Facebook Sync can also supply. */

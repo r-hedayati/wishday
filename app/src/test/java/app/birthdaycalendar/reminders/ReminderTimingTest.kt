@@ -84,16 +84,76 @@ class ReminderTimingTest {
 
         val first = nextReminderBatch(all, defaultTime = nine, after = now)!!
         assertEquals(ZonedDateTime.of(2027, 3, 14, 0, 1, 0, 0, zone), first.at)
-        assertEquals(listOf("Early"), first.friends.map { it.name })
+        assertEquals(listOf("Early"), first.reminders.map { it.friend.name })
 
         val second = nextReminderBatch(all, defaultTime = nine, after = first.at)!!
         assertEquals(ZonedDateTime.of(2027, 3, 14, 9, 0, 0, 0, zone), second.at)
-        assertEquals(setOf("Sara", "Omid"), second.friends.map { it.name }.toSet())
+        assertEquals(setOf("Sara", "Omid"), second.reminders.map { it.friend.name }.toSet())
     }
 
     @Test
     fun `there is no reminder batch when every reminder is off`() {
         assertNull(nextReminderBatch(listOf(friend(month = 3, day = 14, reminderOn = false)), nine, now))
+    }
+
+    @Test
+    fun `only a close friend gets a week-ahead reminder`() {
+        assertNull(nextWeekAheadAt(friend(month = 3, day = 14, reminderOn = true), nine, now))
+    }
+
+    @Test
+    fun `a week-ahead reminder fires seven days before the birthday at the same time`() {
+        val friend = friend(month = 3, day = 14, reminderOn = false, personalReminderTime = LocalTime.of(20, 0))
+            .copy(closeFriend = true)
+
+        assertEquals(
+            ZonedDateTime.of(2027, 3, 7, 20, 0, 0, 0, zone),
+            nextWeekAheadAt(friend, defaultTime = nine, now = now),
+        )
+    }
+
+    @Test
+    fun `a birthday less than a week away gets its week-ahead reminder next year`() {
+        val friend = friend(month = 12, day = 14, reminderOn = false).copy(closeFriend = true)
+
+        assertEquals(
+            ZonedDateTime.of(2027, 12, 7, 9, 0, 0, 0, zone),
+            nextWeekAheadAt(friend, defaultTime = nine, now = now),
+        )
+    }
+
+    @Test
+    fun `a week-ahead reminder still to come today fires today`() {
+        val friend = friend(month = 12, day = 17, reminderOn = false, personalReminderTime = LocalTime.of(18, 0))
+            .copy(closeFriend = true)
+
+        assertEquals(
+            ZonedDateTime.of(2026, 12, 10, 18, 0, 0, 0, zone),
+            nextWeekAheadAt(friend, defaultTime = nine, now = now),
+        )
+    }
+
+    @Test
+    fun `a leap-day close friend is reminded a week before Feb 28 in a common year`() {
+        val friend = friend(month = 2, day = 29, reminderOn = false).copy(closeFriend = true)
+
+        assertEquals(
+            ZonedDateTime.of(2027, 2, 21, 9, 0, 0, 0, zone),
+            nextWeekAheadAt(friend, defaultTime = nine, now = now),
+        )
+    }
+
+    @Test
+    fun `a close friend's week-ahead and on-the-day reminders come in separate batches`() {
+        val sara = friend(month = 3, day = 14, reminderOn = true).copy(closeFriend = true)
+
+        val weekAhead = nextReminderBatch(listOf(sara), nine, now)!!
+        assertEquals(ZonedDateTime.of(2027, 3, 7, 9, 0, 0, 0, zone), weekAhead.at)
+        assertEquals(listOf(DueReminder(sara, ReminderKind.WEEK_AHEAD)), weekAhead.reminders)
+
+        val onTheDay = nextReminderBatch(listOf(sara), nine, weekAhead.at)!!
+        assertEquals(ZonedDateTime.of(2027, 3, 14, 9, 0, 0, 0, zone), onTheDay.at)
+        assertEquals(listOf(DueReminder(sara, ReminderKind.ON_THE_DAY)), onTheDay.reminders)
     }
 
     private fun friend(

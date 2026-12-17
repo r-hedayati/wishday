@@ -14,9 +14,12 @@ import app.birthdaycalendar.MainActivity
 import app.birthdaycalendar.R
 import app.birthdaycalendar.friend.Friend
 import app.birthdaycalendar.storage.AppData
+import app.birthdaycalendar.widget.BirthdayWidget
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 /**
  * Android side of Reminders: one exact alarm, always set for the next [ReminderBatch].
@@ -54,7 +57,14 @@ object Reminders {
         val data = app.store.data.value
         val at = ZonedDateTime.ofInstant(Instant.ofEpochMilli(atMillis), ZoneId.systemDefault())
         val batch = nextReminderBatch(data.friends, data.settings.defaultReminderTime, at.minusSeconds(1))
-        if (batch != null && batch.at.isEqual(at)) batch.friends.forEach { notify(context, it, app, at) }
+        if (batch != null && batch.at.isEqual(at)) {
+            batch.reminders.forEach {
+                when (it.kind) {
+                    ReminderKind.ON_THE_DAY -> notify(context, it.friend, app, at)
+                    ReminderKind.WEEK_AHEAD -> notifyWeekAhead(context, it.friend, app, at)
+                }
+            }
+        }
         val now = ZonedDateTime.now(ZoneId.systemDefault())
         reschedule(context, data, after = if (now.isAfter(at)) now else at)
     }
@@ -83,6 +93,37 @@ object Reminders {
             .build()
         context.getSystemService(NotificationManager::class.java).notify(friend.id.toInt(), notification)
     }
+
+    /** A Close Friend's birthday is a week away; opens their page in the app, gift ideas included. */
+    private fun notifyWeekAhead(context: Context, friend: Friend, app: BirthdayApp, at: ZonedDateTime) {
+        val firstName = friend.name.substringBefore(' ')
+        val day = at.toLocalDate().plusDays(WEEK_AHEAD_DAYS)
+        val ideas = friend.giftIdeas.trim()
+        val text = if (ideas.isNotEmpty()) "Gift ideas: $ideas" else "Birthday on ${day.format(WEEK_AHEAD_DAY)}. Time to plan a gift?"
+        val open = Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            .putExtra(BirthdayWidget.EXTRA_FRIEND_ID, friend.id)
+        val notification = android.app.Notification.Builder(context, CHANNEL)
+            .setSmallIcon(R.drawable.ic_candle)
+            .setContentTitle("$firstName's birthday is in a week 🎁")
+            .setContentText(text)
+            .setStyle(android.app.Notification.BigTextStyle().bigText(text))
+            .setLargeIcon(app.store.photoFile(friend)?.let { BitmapFactory.decodeFile(it.path) })
+            .setAutoCancel(true)
+            .setContentIntent(
+                PendingIntent.getActivity(
+                    context, WEEK_AHEAD_ID_OFFSET + friend.id.toInt(), open,
+                    PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+                ),
+            )
+            .build()
+        context.getSystemService(NotificationManager::class.java)
+            .notify(WEEK_AHEAD_ID_OFFSET + friend.id.toInt(), notification)
+    }
+
+    /** Keeps week-ahead notifications from replacing on-the-day ones for the same Friend. */
+    private const val WEEK_AHEAD_ID_OFFSET = 1 shl 30
+    private val WEEK_AHEAD_DAY = DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.ENGLISH)
 
     private fun alarmIntent(context: Context, atMillis: Long): PendingIntent =
         PendingIntent.getBroadcast(

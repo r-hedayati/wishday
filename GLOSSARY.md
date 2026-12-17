@@ -10,6 +10,14 @@ A personal Android app that shows the birthdays of the owner's friends and remin
 Any person whose Birthday the app tracks, whether family, coworker or actual friend.
 _Avoid_: Person, Contact, Entry
 
+**Close Friend**:
+A Friend the owner has starred. A Close Friend also gets a Week-ahead Reminder, and their Gift Ideas are shown with it. Only the owner sets this; a Facebook Sync never changes it.
+_Avoid_: Favourite, VIP, Starred friend
+
+**Gift Ideas**:
+The owner's own free-text notes about what to give a Close Friend. They are never taken from Facebook.
+_Avoid_: Notes (too general), Wishlist
+
 **Contact**:
 An entry in the phone's own Android Contacts. A Friend may be linked to a Contact, but the two are not the same thing.
 _Avoid_: Using "Contact" to mean a Friend
@@ -74,8 +82,12 @@ A Birthday on Feb 29. In years that are not leap years it is observed on Feb 28.
 ### Reminders
 
 **Reminder**:
-A notification on a Friend's Birthday. Each Friend has a Reminder switch, off by default. Reminders fire only on the Birthday itself, never in advance.
+A notification on a Friend's Birthday. Each Friend has a Reminder switch, off by default. A Reminder fires only on the Birthday itself; the one advance notice is the Week-ahead Reminder for Close Friends.
 _Avoid_: Alert, Alarm, Notification (for the domain concept)
+
+**Week-ahead Reminder**:
+A notification seven days before a Close Friend's Birthday, at the same time of day as their Reminder, carrying their Gift Ideas. It does not depend on the Reminder switch.
+_Avoid_: Early reminder, Advance alert
 
 **Default Reminder Time**:
 The time of day at which Reminders fire for every Friend who has no time of their own.
