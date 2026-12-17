@@ -16,8 +16,8 @@ android {
         applicationId = "app.birthdaycalendar"
         minSdk = 31
         targetSdk = 37
-        versionCode = 2
-        versionName = "1.0"
+        versionCode = 3
+        versionName = "1.1.0"
     }
 
     // Your own release key, set in ~/.gradle/gradle.properties (see README). Every update must be signed
