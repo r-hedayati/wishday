@@ -18,8 +18,11 @@ grep -q '^WISHDAY_STORE_FILE=' ~/.gradle/gradle.properties 2>/dev/null \
 
 ./gradlew -q clean test assembleRelease
 
-apksigner=$(ls -d "${ANDROID_HOME:-$HOME/Library/Android/sdk}"/build-tools/*/apksigner 2>/dev/null | tail -1)
-[[ -n $apksigner ]] || apksigner=$(ls -d /opt/homebrew/share/android-commandlinetools/build-tools/*/apksigner | tail -1)
+apksigner=""
+for sdk in "${ANDROID_HOME:-}" "$(sed -nE 's/^sdk.dir=//p' local.properties 2>/dev/null)" "$HOME/Library/Android/sdk"; do
+  for tool in "$sdk"/build-tools/*/apksigner; do [[ -x $tool ]] && apksigner=$tool; done
+done
+[[ -n $apksigner ]] || { echo "apksigner not found: set ANDROID_HOME." >&2; exit 1; }
 "$apksigner" verify "$apk"
 cert=$("$apksigner" verify --print-certs "$apk" | sed -nE 's/^Signer #1 certificate SHA-256 digest: //p')
 
