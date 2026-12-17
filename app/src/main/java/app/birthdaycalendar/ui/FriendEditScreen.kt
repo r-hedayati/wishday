@@ -38,6 +38,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import app.birthdaycalendar.birthday.Birthday
+import app.birthdaycalendar.contacts.PhoneContact
+import app.birthdaycalendar.contacts.readContactPhoto
 import app.birthdaycalendar.friend.Friend
 import app.birthdaycalendar.friend.edited
 import app.birthdaycalendar.storage.FriendStore
@@ -50,13 +52,23 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Adds a Friend by hand ([friend] null) or edits one. Edits to Facebook fields become Owner Edits. */
+/**
+ * Adds a Friend by hand ([friend] null) or edits one. Edits to Facebook fields become Owner Edits.
+ * With [fromContact], adds that Contact: name filled in, Contact photo kept, the owner types the Birthday.
+ * [step] (e.g. "2 of 5") shows when adding several Contacts in a row; then Cancel becomes Skip.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FriendEditScreen(store: FriendStore, friend: Friend?, onDone: (savedId: Long?) -> Unit) {
+fun FriendEditScreen(
+    store: FriendStore,
+    friend: Friend?,
+    fromContact: PhoneContact? = null,
+    step: String? = null,
+    onDone: (savedId: Long?) -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var name by rememberSaveable { mutableStateOf(friend?.name.orEmpty()) }
+    var name by rememberSaveable { mutableStateOf(friend?.name ?: fromContact?.name.orEmpty()) }
     var month by rememberSaveable { mutableStateOf(friend?.birthday?.month ?: 1) }
     var day by rememberSaveable { mutableStateOf(friend?.birthday?.day?.toString().orEmpty()) }
     var year by rememberSaveable { mutableStateOf(friend?.birthYear?.toString().orEmpty()) }
@@ -76,7 +88,10 @@ fun FriendEditScreen(store: FriendStore, friend: Friend?, onDone: (savedId: Long
 
     fun save() = scope.launch {
         val b = birthday ?: return@launch
-        val id = if (friend == null) {
+        val id = if (friend == null && fromContact != null) {
+            val photo = withContext(Dispatchers.IO) { runCatching { readContactPhoto(context, fromContact.contactId) }.getOrNull() }
+            store.addFromContacts(listOf(Friend(id = 0, name = name.trim(), birthday = b, birthYear = birthYear) to photo)).single()
+        } else if (friend == null) {
             store.addFriend(Friend(id = 0, name = name.trim(), birthday = b, birthYear = birthYear))
         } else {
             store.updateFriend(friend.edited(name.trim(), b, birthYear))
@@ -90,8 +105,13 @@ fun FriendEditScreen(store: FriendStore, friend: Friend?, onDone: (savedId: Long
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(if (friend == null) "Add Friend" else "Edit Friend") },
-                navigationIcon = { TextButton(onClick = { onDone(null) }) { Text("Cancel") } },
+                title = {
+                    Column {
+                        Text(if (friend == null) "Add Friend" else "Edit Friend")
+                        step?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                    }
+                },
+                navigationIcon = { TextButton(onClick = { onDone(null) }) { Text(if (step != null) "Skip" else "Cancel") } },
                 actions = { TextButton(onClick = { save() }, enabled = canSave) { Text("Save") } },
             )
         },
@@ -144,6 +164,7 @@ fun FriendEditScreen(store: FriendStore, friend: Friend?, onDone: (savedId: Long
                     removeOwnPhoto -> "Your photo will be removed"
                     friend != null && store.hasOwnPhoto(friend.id) -> "Using the photo you chose"
                     friend?.facebookId != null -> "Using the Facebook photo"
+                    fromContact != null -> "Using the photo from Contacts, if it has one"
                     else -> "No photo: initials are shown"
                 },
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

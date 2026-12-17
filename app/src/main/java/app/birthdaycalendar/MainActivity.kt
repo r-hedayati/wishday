@@ -12,6 +12,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -24,6 +25,7 @@ import app.birthdaycalendar.sync.CapturedFriend
 import app.birthdaycalendar.sync.SyncReminder
 import app.birthdaycalendar.sync.downloadPhotos
 import app.birthdaycalendar.sync.planSync
+import app.birthdaycalendar.contacts.PhoneContact
 import app.birthdaycalendar.ui.BirthdayTheme
 import app.birthdaycalendar.ui.CalendarScreen
 import app.birthdaycalendar.ui.ChooseCloseFriendsScreen
@@ -68,7 +70,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Screen { UPCOMING, CLOSE_FRIENDS, CHOOSE_CLOSE_FRIENDS, CALENDAR, FRIEND, EDIT_FRIEND, ADD_FRIEND, SETTINGS, CONTACTS_IMPORT, SYNC, SYNC_PREVIEW }
+private enum class Screen { UPCOMING, CLOSE_FRIENDS, CHOOSE_CLOSE_FRIENDS, CALENDAR, FRIEND, EDIT_FRIEND, ADD_FRIEND, SETTINGS, CONTACTS_IMPORT, CONTACT_BIRTHDAYS, SYNC, SYNC_PREVIEW }
 
 @Composable
 private fun App(store: FriendStore, syncRequested: MutableState<Boolean>, friendRequested: MutableState<Long?>) {
@@ -96,6 +98,9 @@ private fun App(store: FriendStore, syncRequested: MutableState<Boolean>, friend
         )
     }
     var captured by remember { mutableStateOf<List<CapturedFriend>?>(null) }
+    /** Contacts the owner chose to add without a saved birthday, and how many have been handled. */
+    var needBirthday by remember { mutableStateOf<List<PhoneContact>>(emptyList()) }
+    var birthdayStep by remember { mutableStateOf(0) }
     var applying by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
@@ -196,8 +201,31 @@ private fun App(store: FriendStore, syncRequested: MutableState<Boolean>, friend
             }
             Screen.CONTACTS_IMPORT -> {
                 BackHandler { screen = Screen.SETTINGS }
-                ContactsImportScreen(store, data.friends) { imported ->
-                    screen = if (imported > 0) Screen.UPCOMING else Screen.SETTINGS
+                ContactsImportScreen(store, data.friends) { imported, withoutBirthday ->
+                    needBirthday = withoutBirthday
+                    birthdayStep = 0
+                    screen = when {
+                        withoutBirthday.isNotEmpty() -> Screen.CONTACT_BIRTHDAYS
+                        imported > 0 -> Screen.UPCOMING
+                        else -> Screen.SETTINGS
+                    }
+                }
+            }
+            Screen.CONTACT_BIRTHDAYS -> {
+                val contact = needBirthday.getOrNull(birthdayStep)
+                fun finish() { needBirthday = emptyList(); home = Screen.UPCOMING; screen = Screen.UPCOMING }
+                BackHandler { finish() }
+                if (contact == null) {
+                    finish()
+                } else {
+                    key(contact.contactId) {
+                        FriendEditScreen(
+                            store,
+                            friend = null,
+                            fromContact = contact,
+                            step = "${birthdayStep + 1} of ${needBirthday.size}",
+                        ) { birthdayStep++ }
+                    }
                 }
             }
             Screen.SYNC -> {

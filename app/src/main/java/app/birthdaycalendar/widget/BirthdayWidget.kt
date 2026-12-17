@@ -159,7 +159,13 @@ private val ROW_HEIGHT = 60.dp
 
 @Composable
 private fun Content(today: LocalDate, items: List<UpcomingBirthday>, store: FriendStore, colors: WidgetColors, shamsi: Boolean, look: Int) {
-    Column(GlanceModifier.fillMaxSize().then(colors.background).cornerRadius(24.dp).padding(start = 12.dp, end = 12.dp, top = 10.dp)) {
+    // Tapping anywhere that isn't a Friend's row or the refresh button opens the app.
+    val openApp = actionStartActivity(Intent().setClassName("app.birthdaycalendar", MainActivity::class.java.name))
+    Column(
+        GlanceModifier.fillMaxSize().then(colors.background).cornerRadius(24.dp)
+            .clickable(openApp)
+            .padding(start = 12.dp, end = 12.dp, top = 10.dp),
+    ) {
         // The date shown is the day the widget last refreshed, so a stale widget is easy to spot.
         Row(GlanceModifier.fillMaxWidth().padding(start = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Image(
@@ -169,7 +175,7 @@ private fun Content(today: LocalDate, items: List<UpcomingBirthday>, store: Frie
                 modifier = GlanceModifier.size(22.dp),
             )
             Spacer(GlanceModifier.width(6.dp))
-            Column(GlanceModifier.defaultWeight()) {
+            Column(GlanceModifier.defaultWeight().clickable(openApp)) {
                 Text("Birthdays", style = TextStyle(fontWeight = FontWeight.Bold, fontSize = 18.sp, color = colors.accent))
                 Text(
                     today.format(HEADER_DATE) + if (shamsi) "   " + today.toShamsi().persian() else "",

@@ -60,7 +60,7 @@ _Avoid_: Override, Manual change
 How often a Facebook Sync falls due: Off, Monthly (the default) or Every 3 months. A due sync only prompts the owner; it never runs on its own.
 
 **Contacts Import**:
-A one-off action, started by the owner, that turns chosen Contacts that have a birthday into Friends after the owner confirms any possible duplicates.
+A one-off action, started by the owner, that turns chosen Contacts into Friends, with their Contact photos. Contacts with a birthday are added as they are, after the owner confirms any possible duplicates. Contacts without one are offered only if not already in the app, and the owner types each one's Birthday before it is added, since every Friend has a Birthday.
 
 ### Dates
 

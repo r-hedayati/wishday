@@ -69,7 +69,8 @@ class FriendStore(private val dir: File) {
     }
 
     /** Adds Friends from a Contacts Import, each with its Contact photo if there is one. */
-    suspend fun addFromContacts(friends: List<Pair<Friend, ByteArray?>>) = writeLock.withLock {
+    /** Adds Friends with their Contact photos; returns their new ids, in order. */
+    suspend fun addFromContacts(friends: List<Pair<Friend, ByteArray?>>): List<Long> = writeLock.withLock {
         var nextId = (_data.value.friends.maxOfOrNull { it.id } ?: 0L) + 1
         val added = friends.map { (f, photo) -> f.copy(id = nextId++) to photo }
         val next = _data.value.copy(
@@ -82,6 +83,7 @@ class FriendStore(private val dir: File) {
             writeAtomically(friendsFile, encodeFriends(next.friends))
         }
         _data.value = next
+        added.map { it.first.id }
     }
 
     suspend fun deleteFriend(id: Long) {

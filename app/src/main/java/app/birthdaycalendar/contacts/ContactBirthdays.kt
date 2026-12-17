@@ -5,28 +5,69 @@ import android.content.Context
 import android.provider.ContactsContract
 import android.provider.ContactsContract.CommonDataKinds.Event
 import app.birthdaycalendar.birthday.Birthday
+import app.birthdaycalendar.friend.Friend
 
-/** A phone Contact that has a birthday. See "Contact" in GLOSSARY.md. */
-data class ContactBirthday(val contactId: Long, val name: String, val birthday: Birthday, val birthYear: Int?)
+/** A phone Contact, with its birthday if one is saved. See "Contact" in GLOSSARY.md. */
+data class PhoneContact(val contactId: Long, val name: String, val birthday: Birthday?, val birthYear: Int?)
 
-/** Every Contact with a readable birthday, one entry per Contact. Needs READ_CONTACTS. */
-fun readContactBirthdays(context: Context): List<ContactBirthday> {
-    val found = LinkedHashMap<Long, ContactBirthday>()
+/** What a Contacts Import offers. */
+data class ContactsImportPlan(
+    /** Ready to add as they are. Possible duplicates are included; the screen leaves them unticked. */
+    val withBirthday: List<PhoneContact>,
+    /** Not already in the app; the owner types each one's Birthday when adding them. */
+    val withoutBirthday: List<PhoneContact>,
+)
+
+fun planContactsImport(contacts: List<PhoneContact>, friends: List<Friend>): ContactsImportPlan {
+    val (withBirthday, withoutBirthday) = contacts.partition { it.birthday != null }
+    return ContactsImportPlan(
+        withBirthday = withBirthday,
+        withoutBirthday = withoutBirthday
+            .filter { c -> friends.none { sameName(it.name, c.name) } }
+            .sortedBy { it.name.lowercase() },
+    )
+}
+
+/**
+ * Every Contact that has a real name (not just a phone number or email), with its birthday if saved.
+ * One entry per Contact. Needs READ_CONTACTS.
+ */
+fun readContacts(context: Context): List<PhoneContact> {
+    val found = LinkedHashMap<Long, PhoneContact>()
     context.contentResolver.query(
-        ContactsContract.Data.CONTENT_URI,
-        arrayOf(Event.CONTACT_ID, ContactsContract.Data.DISPLAY_NAME, Event.START_DATE),
-        "${ContactsContract.Data.MIMETYPE} = ? AND ${Event.TYPE} = ?",
-        arrayOf(Event.CONTENT_ITEM_TYPE, Event.TYPE_BIRTHDAY.toString()),
-        "${ContactsContract.Data.DISPLAY_NAME} ASC",
+        ContactsContract.Contacts.CONTENT_URI,
+        arrayOf(ContactsContract.Contacts._ID, ContactsContract.Contacts.DISPLAY_NAME_PRIMARY),
+        "${ContactsContract.Contacts.DISPLAY_NAME_SOURCE} >= ?",
+        arrayOf(ContactsContract.DisplayNameSources.NICKNAME.toString()),
+        "${ContactsContract.Contacts.DISPLAY_NAME_PRIMARY} ASC",
     )?.use { c ->
         while (c.moveToNext()) {
-            val id = c.getLong(0)
-            val name = c.getString(1)?.takeIf { it.isNotBlank() } ?: continue
-            val (birthday, year) = c.getString(2)?.let(::parseContactDate) ?: continue
-            found.putIfAbsent(id, ContactBirthday(id, name, birthday, year))
+            val name = c.getString(1)?.trim()?.takeIf { it.isNotEmpty() } ?: continue
+            found[c.getLong(0)] = PhoneContact(c.getLong(0), name, null, null)
+        }
+    }
+    context.contentResolver.query(
+        ContactsContract.Data.CONTENT_URI,
+        arrayOf(Event.CONTACT_ID, Event.START_DATE),
+        "${ContactsContract.Data.MIMETYPE} = ? AND ${Event.TYPE} = ?",
+        arrayOf(Event.CONTENT_ITEM_TYPE, Event.TYPE_BIRTHDAY.toString()),
+        null,
+    )?.use { c ->
+        while (c.moveToNext()) {
+            val contact = found[c.getLong(0)] ?: continue
+            if (contact.birthday != null) continue
+            val (birthday, year) = c.getString(1)?.let(::parseContactDate) ?: continue
+            found[contact.contactId] = contact.copy(birthday = birthday, birthYear = year)
         }
     }
     return found.values.toList()
+}
+
+/** The Contact's small photo, for showing in a list. */
+fun readContactThumbnail(context: Context, contactId: Long): ByteArray? {
+    val uri = ContentUris.withAppendedId(ContactsContract.Contacts.CONTENT_URI, contactId)
+    return ContactsContract.Contacts.openContactPhotoInputStream(context.contentResolver, uri, false)
+        ?.use { it.readBytes() }
 }
 
 fun readContactPhoto(context: Context, contactId: Long): ByteArray? {
